@@ -24,6 +24,8 @@ dependencies:
   shared_preferences: ^2.5.3
   url_launcher: ^6.3.1
   mobile_scanner: ^7.2.1
+  audioplayers: ^6.1.0
+  vibration: ^3.1.8
 
 dev_dependencies:
   flutter_test:
@@ -45,3 +47,6 @@ flutter:
 
   assets:
     - assets/images/logo.png
+    # ไซเรน SOS — ต้องอยู่ใน res/raw ของ Android และ bundle ของ iOS ด้วย
+    # เพราะแจ้งเตือนตอนแอปปิดใช้ไฟล์จากฝั่ง native ไม่ใช่ asset ของ Flutter
+    - assets/audio/sos_siren.wav

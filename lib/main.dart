@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import 'providers/trip_provider.dart';
 import 'screens/auth_gate.dart';
+import 'services/notification_router.dart';
 import 'services/push_notification_service.dart';
 import 'theme/app_theme.dart';
 
@@ -16,8 +17,11 @@ void main() {
   ]);
 
   // Start push notifications in the background — no-op if Firebase isn't
-  // configured, so the app runs either way.
-  PushNotificationService.instance.initialize();
+  // configured, so the app runs either way. The tap handler is what turns an
+  // SOS from a sound into a screen with a phone number and a route.
+  PushNotificationService.instance.initialize(
+    onNotificationTap: NotificationRouter.handle,
+  );
 
   // Set system overlay style for light theme
   SystemChrome.setSystemUIOverlayStyle(
@@ -41,6 +45,7 @@ class DriverApp extends StatelessWidget {
       create: (_) => TripProvider(),
       child: MaterialApp(
         title: 'Luilaykhao Driver',
+        navigatorKey: driverNavigatorKey,
         debugShowCheckedModeBanner: false,
         theme: AppTheme.lightTheme,
         home: const AuthGate(),

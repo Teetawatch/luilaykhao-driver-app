@@ -8,6 +8,7 @@ import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:http/http.dart' as http;
 
 import '../config/firebase_config.dart';
+import 'sos_alarm_service.dart';
 
 /// Ensures Firebase is initialised, tolerating either native config files or
 /// --dart-define credentials.
@@ -28,6 +29,71 @@ Future<void> firebaseMessagingBackgroundHandler(RemoteMessage message) async {
   try {
     WidgetsFlutterBinding.ensureInitialized();
     await _ensureFirebase();
+
+    final type = message.data['type']?.toString();
+
+    // เคสปิดแล้ว — เก็บแจ้งเตือน SOS ที่ค้างอยู่ในถาดออก
+    if (type == 'sos_resolved') {
+      try {
+        await FlutterLocalNotificationsPlugin().cancel(
+          id: SosAlarmService.notificationId,
+        );
+      } catch (_) {}
+      return;
+    }
+
+    // SOS ส่งมาแบบ data-only บน Android เพราะแจ้งเตือนที่ระบบสร้างเองตั้ง
+    // fullScreenIntent / category=alarm ไม่ได้ จึงขึ้นแบบเงียบ ต้องสร้างเองที่นี่
+    if (type == 'sos_alert' &&
+        message.notification == null &&
+        defaultTargetPlatform == TargetPlatform.android) {
+      final localNotifications = FlutterLocalNotificationsPlugin();
+      await localNotifications.initialize(
+        settings: const InitializationSettings(
+          android: AndroidInitializationSettings('@mipmap/ic_launcher'),
+        ),
+      );
+      final androidPlugin = localNotifications
+          .resolvePlatformSpecificImplementation<
+            AndroidFlutterLocalNotificationsPlugin
+          >();
+      await androidPlugin?.createNotificationChannel(SosAlarmService.sosChannel);
+
+      final senderName =
+          message.data['sos_user_name']?.toString() ?? 'ผู้โดยสาร';
+      await localNotifications.show(
+        id: SosAlarmService.notificationId,
+        title: '🆘 SOS — $senderName ขอความช่วยเหลือ',
+        body: 'แตะเพื่อดูตำแหน่งและติดต่อ',
+        notificationDetails: NotificationDetails(
+          android: AndroidNotificationDetails(
+            SosAlarmService.sosChannel.id,
+            SosAlarmService.sosChannel.name,
+            channelDescription: SosAlarmService.sosChannel.description,
+            importance: Importance.max,
+            priority: Priority.max,
+            fullScreenIntent: true,
+            category: AndroidNotificationCategory.alarm,
+            ongoing: true,
+            sound: const RawResourceAndroidNotificationSound('sos_siren'),
+            audioAttributesUsage: AudioAttributesUsage.alarm,
+            enableVibration: true,
+            vibrationPattern: Int64List.fromList([
+              0,
+              500,
+              200,
+              500,
+              200,
+              500,
+              200,
+              500,
+            ]),
+            playSound: true,
+          ),
+        ),
+        payload: json.encode(message.data),
+      );
+    }
   } catch (e) {
     debugPrint('[FCM] background handler error: $e');
   }
@@ -77,12 +143,43 @@ class PushNotificationService {
       await _initializeLocalNotifications();
       await _requestPermission();
 
-      FirebaseMessaging.onMessage.listen(_showForeground);
+      FirebaseMessaging.onMessage.listen((message) {
+        final type = message.data['type']?.toString();
+        if (type == 'sos_alert') {
+          final senderName =
+              message.data['sos_user_name']?.toString() ?? 'ผู้โดยสาร';
+          SosAlarmService.instance.start(
+            senderName: senderName,
+            data: message.data,
+          );
+          // เปิดหน้าเคสให้เลย — ไม่ปล่อยให้คนขับได้ยินแต่เสียงโดยไม่รู้ว่าใคร
+          // อยู่ตรงไหน
+          _handleTap(message.data);
+          return;
+        }
+        if (type == 'sos_resolved') {
+          SosAlarmService.instance.stop();
+        }
+        _showForeground(message);
+      });
       FirebaseMessaging.onMessageOpenedApp.listen(
         (m) => _handleTap(m.data),
       );
       final initial = await _messaging.getInitialMessage();
       if (initial != null) _handleTap(initial.data);
+
+      // แอปถูกเปิดจากการแตะแจ้งเตือนที่ background handler สร้างเอง (SOS บน
+      // Android ส่งมาแบบ data-only จึงไม่ผ่าน getInitialMessage)
+      final launchDetails = await _localNotifications
+          .getNotificationAppLaunchDetails();
+      final payload = launchDetails?.didNotificationLaunchApp == true
+          ? launchDetails!.notificationResponse?.payload
+          : null;
+      if (payload != null && payload.isNotEmpty) {
+        try {
+          _handleTap(Map<String, dynamic>.from(json.decode(payload) as Map));
+        } catch (_) {}
+      }
 
       _available = true;
     } catch (e) {
@@ -94,7 +191,21 @@ class PushNotificationService {
     }
   }
 
+  /// เจ้าของเดียวที่เรียก initialize() ของปลั๊กอินแจ้งเตือน
+  ///
+  /// [FlutterLocalNotificationsPlugin] เป็น singleton และ initialize() เขียนทับ
+  /// callback ตอนแตะแจ้งเตือนแบบไม่มีเงื่อนไข ถ้าคลาสอื่นเรียกซ้ำ handler ที่นี่
+  /// จะหายไปเงียบ ๆ แล้วการแตะแจ้งเตือนทั้งแอปจะไม่พาไปไหนอีกเลย
+  Future<void> ensureLocalNotificationsReady() async {
+    if (_localReady) return;
+    await _initializeLocalNotifications();
+  }
+
+  bool _localReady = false;
+
   Future<void> _initializeLocalNotifications() async {
+    if (_localReady) return;
+
     await _localNotifications.initialize(
       settings: const InitializationSettings(
         android: AndroidInitializationSettings('@mipmap/ic_launcher'),
@@ -109,11 +220,16 @@ class PushNotificationService {
       },
     );
 
-    await _localNotifications
+    final androidPlugin = _localNotifications
         .resolvePlatformSpecificImplementation<
           AndroidFlutterLocalNotificationsPlugin
-        >()
-        ?.createNotificationChannel(_channel);
+        >();
+    await androidPlugin?.createNotificationChannel(_channel);
+    // ช่อง SOS ต้องมีอยู่ก่อนที่แอปที่ถูกปิดจะได้รับ push ไม่งั้น Android เลือก
+    // ช่องเงียบให้แทน
+    await androidPlugin?.createNotificationChannel(SosAlarmService.sosChannel);
+
+    _localReady = true;
   }
 
   Future<void> _requestPermission() async {
