@@ -318,6 +318,9 @@ class _BookingCard extends StatelessWidget {
               _CheckInChip(entry: entry),
             ],
           ),
+          const SizedBox(height: 6),
+          // ชนิดการจอง — สตาฟต้องแยกให้ออกว่าใครรอขึ้นรถ ใครไปเจอกันเองหน้างาน
+          _BookingTypeChip(isJoinTrip: entry.isJoinTrip),
           if (entry.isGroup && (entry.groupName ?? '').isNotEmpty) ...[
             const SizedBox(height: 6),
             Row(
@@ -346,7 +349,32 @@ class _BookingCard extends StatelessWidget {
             avatarUrl: entry.contactAvatarUrl,
             onCall: onCall,
           ),
-          if (pickupLabel != null) ...[
+          if (entry.isJoinTrip) ...[
+            const SizedBox(height: 8),
+            // จอยทริปไม่มีจุดขึ้นรถ — บอกไว้ตรงที่เดิมที่เคยเห็นจุดรับ ไม่ใช่เว้นว่าง
+            Row(
+              children: [
+                const Icon(
+                  Icons.hail_rounded,
+                  size: 17,
+                  color: _joinTripColor,
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    pickupLabel == null
+                        ? 'จอยทริป · ไม่มีจุดขึ้นรถ (ไปเจอกันที่จุดนัดพบ)'
+                        : 'จอยทริป · $pickupLabel',
+                    style: GoogleFonts.anuphan(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w700,
+                      color: _joinTripColor,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ] else if (pickupLabel != null) ...[
             const SizedBox(height: 8),
             _PickupRow(entry: entry, label: pickupLabel, onOpenMap: onOpenMap),
           ],
@@ -365,6 +393,53 @@ class _BookingCard extends StatelessWidget {
           for (final passenger in entry.passengers)
             _PassengerRow(passenger: passenger, onCall: onCall),
         ],
+      ),
+    );
+  }
+}
+
+/// สีประจำ "จอยทริป" — คนละสีกับจุดรับ เพื่อให้กวาดตาแล้วแยกออกทันที
+const Color _joinTripColor = Color(0xFF6366F1);
+
+/// ป้ายชนิดการจองของใบจองนี้ — จอยทริป (ไปเจอกันเอง) หรือ จองปกติ (ขึ้นรถตามจุดรับ)
+class _BookingTypeChip extends StatelessWidget {
+  final bool isJoinTrip;
+
+  const _BookingTypeChip({required this.isJoinTrip});
+
+  @override
+  Widget build(BuildContext context) {
+    final color = isJoinTrip ? _joinTripColor : AppTheme.textSecondary;
+
+    return Align(
+      alignment: Alignment.centerLeft,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+        decoration: BoxDecoration(
+          color: color.withValues(alpha: isJoinTrip ? 0.12 : 0.08),
+          borderRadius: BorderRadius.circular(999),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(
+              isJoinTrip
+                  ? Icons.hail_rounded
+                  : Icons.airline_seat_recline_normal_rounded,
+              size: 13,
+              color: color,
+            ),
+            const SizedBox(width: 4),
+            Text(
+              isJoinTrip ? 'จอยทริป' : 'จองปกติ',
+              style: GoogleFonts.anuphan(
+                fontSize: 11,
+                fontWeight: FontWeight.w800,
+                color: color,
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }

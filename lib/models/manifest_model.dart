@@ -48,6 +48,9 @@ class ManifestEntry {
   final int passengerCount;
   final List<ManifestPassenger> passengers;
 
+  /// จอยทริป = ลูกค้าไปเจอกันเองที่จุดนัด ไม่ได้ขึ้นรถของรอบ จึงไม่มีจุดขึ้นรถ
+  final bool isJoinTrip;
+
   const ManifestEntry({
     required this.bookingRef,
     required this.status,
@@ -65,6 +68,7 @@ class ManifestEntry {
     this.pickupNotes,
     this.passengerCount = 0,
     this.passengers = const [],
+    this.isJoinTrip = false,
   });
 
   /// Best display label for the pickup point, falling back to the region.
@@ -106,6 +110,7 @@ class ManifestEntry {
               )
               .toList() ??
           const [],
+      isJoinTrip: json['is_join_trip'] == true,
     );
   }
 }
@@ -118,6 +123,7 @@ class PickupGroupPassenger {
   final String? seatLabel;
   final bool checkedIn;
   final String? avatarUrl;
+  final bool isJoinTrip;
 
   const PickupGroupPassenger({
     required this.fullName,
@@ -126,6 +132,7 @@ class PickupGroupPassenger {
     this.seatLabel,
     this.checkedIn = false,
     this.avatarUrl,
+    this.isJoinTrip = false,
   });
 
   factory PickupGroupPassenger.fromJson(Map<String, dynamic> json) {
@@ -137,6 +144,7 @@ class PickupGroupPassenger {
       seatLabel: (seat == null || seat.isEmpty) ? null : seat,
       checkedIn: json['checked_in'] == true,
       avatarUrl: json['avatar_url']?.toString(),
+      isJoinTrip: json['is_join_trip'] == true,
     );
   }
 }
@@ -152,6 +160,9 @@ class PickupGroup {
   final String? mapUrl;
   final String? notes;
   final bool isCustom;
+
+  /// กลุ่มรวมคนจอยทริป — ไม่ใช่จุดรับจริง ไม่มีพิกัดและไม่ต้องกด "รับครบแล้ว"
+  final bool isJoinTrip;
   final bool completed;
   final int passengerCount;
   final int checkedInCount;
@@ -166,6 +177,7 @@ class PickupGroup {
     this.mapUrl,
     this.notes,
     this.isCustom = false,
+    this.isJoinTrip = false,
     this.completed = false,
     this.passengerCount = 0,
     this.checkedInCount = 0,
@@ -190,6 +202,7 @@ class PickupGroup {
       mapUrl: json['map_url']?.toString(),
       notes: json['notes']?.toString(),
       isCustom: json['is_custom'] == true,
+      isJoinTrip: json['is_join_trip'] == true,
       completed: json['completed_at'] != null,
       passengerCount: asInt(json['passenger_count']),
       checkedInCount: asInt(json['checked_in_count']),
