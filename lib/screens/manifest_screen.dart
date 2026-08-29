@@ -157,8 +157,12 @@ class _ManifestScreenState extends State<ManifestScreen> {
                   schedule: widget.schedule,
                   manifest: manifest,
                 ),
-                if (manifest.seatMap != null) ...[
-                  SeatMapPanel(seatMap: manifest.seatMap!),
+                // รอบที่วิ่งหลายคันมีผังคนละใบ — วางเรียงกันทีละคัน
+                // (รอบปกติได้ใบเดียวเหมือนเดิม)
+                for (final seatMap in manifest.seatMaps.isNotEmpty
+                    ? manifest.seatMaps
+                    : [if (manifest.seatMap != null) manifest.seatMap!]) ...[
+                  SeatMapPanel(seatMap: seatMap),
                   const SizedBox(height: 14),
                 ],
               ],

@@ -37,7 +37,9 @@ class SeatMapPanel extends StatelessWidget {
               ),
               const SizedBox(width: 8),
               Text(
-                'แผนผังที่นั่ง',
+                seatMap.vehicleLabel == null
+                    ? 'แผนผังที่นั่ง'
+                    : 'แผนผังที่นั่ง · ${seatMap.vehicleLabel}',
                 style: GoogleFonts.anuphan(
                   fontSize: 15,
                   fontWeight: FontWeight.w900,

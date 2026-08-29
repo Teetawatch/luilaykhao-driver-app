@@ -275,6 +275,8 @@ class Seat {
 /// The vehicle seat layout with occupants overlaid. Null for schedules without
 /// seat assignments (charters / join trips).
 class SeatMap {
+  /// ชื่อคันที่ผังนี้เป็นของมัน — รอบที่วิ่งทั้งบัสและตู้มีผังคนละใบ
+  final String? vehicleLabel;
   final int rows;
   final List<String> columns;
   final List<Seat> seats;
@@ -287,6 +289,7 @@ class SeatMap {
   final int total;
 
   const SeatMap({
+    this.vehicleLabel,
     required this.rows,
     required this.columns,
     required this.seats,
@@ -315,7 +318,9 @@ class SeatMap {
         const [];
 
     final front = json['front_seat']?.toString().trim();
+    final label = json['vehicle_label']?.toString().trim();
     return SeatMap(
+      vehicleLabel: (label == null || label.isEmpty) ? null : label,
       rows: asInt(json['rows']),
       columns: asStrList(json['columns']),
       seats: (json['seats'] as List?)
@@ -341,6 +346,9 @@ class TripManifest {
   final List<PickupGroup> pickupGroups;
   final SeatMap? seatMap;
 
+  /// ผังของทุกคันในรอบ — รอบปกติมีใบเดียว (เท่ากับ seatMap)
+  final List<SeatMap> seatMaps;
+
   const TripManifest({
     required this.bookingCount,
     required this.checkedInCount,
@@ -348,6 +356,7 @@ class TripManifest {
     required this.entries,
     this.pickupGroups = const [],
     this.seatMap,
+    this.seatMaps = const [],
   });
 
   factory TripManifest.fromJson(Map<String, dynamic> json) {
@@ -378,6 +387,12 @@ class TripManifest {
       seatMap: json['seat_map'] is Map
           ? SeatMap.fromJson(Map<String, dynamic>.from(json['seat_map'] as Map))
           : null,
+      seatMaps: (json['seat_maps'] as List?)
+              ?.map(
+                (m) => SeatMap.fromJson(Map<String, dynamic>.from(m as Map)),
+              )
+              .toList() ??
+          const [],
     );
   }
 }
