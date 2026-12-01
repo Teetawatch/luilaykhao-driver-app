@@ -5,6 +5,7 @@ import 'package:provider/provider.dart';
 import '../models/trip_model.dart';
 import '../providers/trip_provider.dart';
 import '../theme/app_theme.dart';
+import 'convoy_screen.dart';
 import 'manifest_screen.dart';
 import 'map_screen.dart';
 import 'pre_trip_inspection_screen.dart';
@@ -81,6 +82,19 @@ class _DriverHomeScreenState extends State<DriverHomeScreen> {
                     ),
                     const SizedBox(height: 12),
                   ],
+                  // รอบที่ออกเป็นขบวนหลายคัน — เปิดดูลำดับคัน เบอร์ทุกคัน จุดรวม
+                  if (selected != null && selected.isConvoy)
+                    OutlinedButton.icon(
+                      onPressed: () => Navigator.of(context).push(
+                        MaterialPageRoute(
+                          builder: (_) => ConvoyScreen(schedule: selected),
+                        ),
+                      ),
+                      icon: const Icon(Icons.airport_shuttle_rounded),
+                      label: Text(
+                        'การ์ดขบวน · คัน ${selected.convoyPosition} จาก ${selected.convoyTotal}',
+                      ),
+                    ),
                 ],
               ],
             ),

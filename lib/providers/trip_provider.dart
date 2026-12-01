@@ -565,6 +565,35 @@ class TripProvider extends ChangeNotifier {
     );
   }
 
+  /// การ์ดขบวน — ทุกคันของทริปเดียวกันวันเดียวกัน (ลำดับคัน สตาฟ คนขับ เบอร์
+  /// จุดรวมขบวน) คนขับดูได้อย่างเดียว การแก้ทำที่หัวหน้าทริป/แอดมิน
+  Future<Map<String, dynamic>> fetchConvoy(int scheduleId) async {
+    final http.Response response;
+    try {
+      response = await http.get(
+        Uri.parse('$baseUrl/schedules/$scheduleId/convoy'),
+        headers: _authHeaders,
+      );
+    } catch (_) {
+      throw const ManifestException('ไม่สามารถเชื่อมต่อเซิร์ฟเวอร์ได้');
+    }
+
+    Map<String, dynamic> result;
+    try {
+      result = json.decode(response.body) as Map<String, dynamic>;
+    } catch (_) {
+      throw const ManifestException('ข้อมูลจากเซิร์ฟเวอร์ไม่ถูกต้อง');
+    }
+
+    if (response.statusCode != 200 || result['success'] != true) {
+      throw ManifestException(
+        result['message']?.toString() ?? 'โหลดการ์ดขบวนไม่สำเร็จ',
+      );
+    }
+
+    return Map<String, dynamic>.from(result['data'] as Map);
+  }
+
   /// Select a schedule for the trip
   void selectSchedule(Trip schedule) {
     _selectedSchedule = schedule;

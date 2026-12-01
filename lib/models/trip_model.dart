@@ -50,6 +50,10 @@ class Trip {
   final String? driverPhone;
   final List<PickupPoint> pickupPoints;
 
+  /// คันที่เท่าไรในขบวน (ทริปเดียวกันวันเดียวกันหลายคัน) — null = ออกคันเดียว
+  final int? convoyPosition;
+  final int? convoyTotal;
+
   // Runtime tracking data
   LatLng? currentLocation;
   double? currentSpeed; // km/h
@@ -74,6 +78,8 @@ class Trip {
     this.driverName,
     this.driverPhone,
     this.pickupPoints = const [],
+    this.convoyPosition,
+    this.convoyTotal,
     this.currentLocation,
     this.currentSpeed,
     this.isActive = true,
@@ -82,6 +88,9 @@ class Trip {
   factory Trip.fromJson(Map<String, dynamic> json) {
     final vehicle = json['vehicle'] is Map
         ? Map<String, dynamic>.from(json['vehicle'] as Map)
+        : <String, dynamic>{};
+    final convoy = json['convoy'] is Map
+        ? Map<String, dynamic>.from(json['convoy'] as Map)
         : <String, dynamic>{};
     return Trip(
       id: json['id'] is int ? json['id'] : int.parse(json['id'].toString()),
@@ -116,8 +125,12 @@ class Trip {
               )
               .toList() ??
           const [],
+      convoyPosition: int.tryParse(convoy['position']?.toString() ?? ''),
+      convoyTotal: int.tryParse(convoy['total']?.toString() ?? ''),
     );
   }
+
+  bool get isConvoy => (convoyTotal ?? 0) >= 2;
 
   /// Calculate ETA based on distance and speed
   Duration? getETA() {
